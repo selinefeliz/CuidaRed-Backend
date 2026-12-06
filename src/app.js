@@ -19,6 +19,7 @@ import { createAgendaRouter } from './modules/agenda/agenda-routes.js';
 import { createAsistenteRouter } from './modules/asistente/asistente-routes.js';
 import { createAlertasRouter } from './modules/alertas/alertas-routes.js';
 import { createCatalogosRouter } from './modules/catalogos/catalogos-routes.js';
+import { createTtlCache } from './modules/catalogos/catalogos-cache.js';
 import { createCuentaRouter } from './modules/cuentas/cuenta-routes.js';
 import { createCuentasRouter } from './modules/cuentas/cuentas-routes.js';
 import { requireCuenta } from './modules/cuentas/require-cuenta.js';
@@ -63,6 +64,7 @@ export function createApp({
     now,
     geminiClassifier,
     recordLog,
+    catalogosCache: createTtlCache({ now: () => now().getTime() }),
     auditAccess: auditAccess(adminGateway, audit),
   };
   const app = express();
@@ -88,8 +90,15 @@ export function createApp({
         },
         methods: ['GET', 'POST', 'PATCH', 'OPTIONS'],
         allowedHeaders: ['Authorization', 'Content-Type', 'X-Change-Reason'],
-        // Content-Disposition: nombre del CSV de reportes (fase 7).
-        exposedHeaders: ['X-Request-Id', 'Content-Disposition'],
+        // CSV y espera de los límites: la PWA y el Backoffice usan orígenes distintos.
+        exposedHeaders: [
+          'X-Request-Id',
+          'Content-Disposition',
+          'Retry-After',
+          'RateLimit',
+          'RateLimit-Policy',
+          'X-RateLimit-Scope',
+        ],
         credentials: req.path.startsWith(`/api/v1${browserSessionPath}/`),
       }),
     ),
@@ -100,8 +109,12 @@ export function createApp({
       limit: 120,
       standardHeaders: 'draft-8',
       legacyHeaders: false,
-      handler: (_req, _res, next) =>
-        next(new AppError(429, 'RATE_LIMITED', 'Espera un momento antes de intentar de nuevo.')),
+      handler: (_req, res, next) => {
+        // Distinguir el límite general del de invitaciones, soporte o asistente.
+        // Un límite específico no debe bloquear los demás cuidados en la PWA.
+        res.set('X-RateLimit-Scope', 'api');
+        next(new AppError(429, 'RATE_LIMITED', 'Espera un momento antes de intentar de nuevo.'));
+      },
     }),
   );
   // Stripe firma los bytes originales. Este router consume su cuerpo antes del analizador JSON.

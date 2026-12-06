@@ -328,6 +328,8 @@ describe('colecciones adicionales y controles de uso', () => {
     for (let i = 0; i < 15; i++) await post(f.app, { mensaje: 'ayuda', tema: 'ayuda' }).expect(200);
     const r = await post(f.app, { mensaje: 'ayuda', tema: 'ayuda' }).expect(429);
     expect(r.body.error.code).toBe('RATE_LIMITED');
+    expect(r.headers['x-ratelimit-scope']).toBeUndefined();
+    expect(Number(r.headers['retry-after'])).toBeGreaterThan(0);
   });
   it('solo permite una consulta simultánea y libera el bloqueo al terminar', async () => {
     let liberar;

@@ -1,5 +1,31 @@
 # Cambios actuales
 
+## 05/12/2026 — Restauración de Backoffice con sesión vencida
+
+- El request_id comunicado corresponde a GET /api/admin/me con 401; la inspección de solo lectura confirmó que las sesiones anteriores ya habían superado el plazo de inactividad. No se reactiva ni se amplía una sesión vencida.
+- GET /api/admin/sesion/restaurar comprueba Auth, admisión, vigencia y MFA con la misma resolución de sesión que las rutas protegidas. Devuelve 204 ante ausencia/vencimiento normal, solo el estado MFA si falta verificar y el perfil únicamente cuando el acceso sigue vigente. No registra otro ingreso ni renueva la actividad.
+- Las denegaciones de permisos y las caídas de dependencias conservan sus respuestas y registros. GET /me y las demás rutas protegidas mantienen el 401. No se filtran mensajes de consola para esconder fallos ni se modifica Supabase.
+- Verificación: batería completa de 1.547 pruebas aprobada; diez escenarios HTTP nuevos de restauración, expiración, MFA y conservación de denegaciones. ESLint y formato de los archivos modificados correctos.
+
+## 05/12/2026 — Gestión de catálogos desde Seguimiento de módulos
+
+- CUIDARED-022 aplicada con autorización expresa y probada localmente: once listas editables, ocho catálogos estructurales de consulta, baja lógica, IDs/códigos estables, dependencias, versiones y auditoría. Contrato y verificación en docs/CAMBIOS-SCHEMA-CUIDARED-022.md. Se verificaron RLS/privilegios y diecinueve catálogos en Supabase, sin cuentas ni opciones sintéticas remotas.
+- Nuevas rutas administrativas de definiciones, lectura y mutaciones, exclusivas de Superadministrador con MFA para escritura. Soporte y Auditor consultan. Las opciones alimentan las fuentes de referencia existentes de la PWA, incluida la fuente enriquecida de necesidades y las condiciones generales.
+- Invalidación de caché tras escritura/señal externa y recuperación; las respuestas de catálogo al navegador usan no-store. La batería completa del backend pasa 1.537 pruebas; las suites SQL 022, correcciones 021 y alertas Backoffice pasan con 37 migraciones en PostgreSQL local desechable. No se añadieron dependencias ni secretos.
+
+## 05/12/2026 — Corrección del ciclo de logs y respuestas RATE_LIMITED
+
+- Diagnóstico de solo lectura: los dos request_id comunicados corresponden a GET /api/admin/logs con 429. Se confirmó la persistencia masiva de preflights OPTIONS 204; cada inserción emitía la señal logs, recargaba el panel y generaba nuevos preflights.
+- src/lib/system-logger.js omite los OPTIONS exitosos, igual que las lecturas correctas. Conserva los fallos de CORS, autenticación, límites y las operaciones auditables. No se cambia la BD ni se desactiva o aumenta ningún límite.
+- src/app.js expone Retry-After, RateLimit y RateLimit-Policy mediante CORS para que PWA y Backoffice respeten la espera indicada. X-RateLimit-Scope: api identifica exclusivamente el límite general; uno específico del asistente o invitaciones no debe bloquear las demás operaciones de cuidado. Se mantiene el límite global de 120 solicitudes por minuto y los límites específicos de los módulos.
+- Verificación: 340 pruebas de límites, diagnóstico, acceso, sesión de navegador, Backoffice, asistente, miembros y visitas públicas aprobadas; ESLint y formato de los archivos modificados correctos. Las regresiones comprueban preflights sin escritura, registro de denegaciones y bloqueo con Retry-After accesible.
+
+## 05/12/2026 — Correcciones aprobadas de la matriz
+
+- CUIDARED-021 aplicada en Supabase con autorización del 04/12: alta asistida de Organización exclusiva de Superadministrador con MFA, identidad reutilizable, membresía pendiente, duración configurada, idempotencia y auditoría. No se crearon cuentas ni correos de prueba remotos.
+- Lectura de límites de extensión/reactivación desde la configuración real para listado/ficha; conserva la defensa del servidor. Mantenimiento de ausencia de visitas corregido a Organización, con umbral general/propio y deduplicación. Familia sigue sin Visitas.
+- 1.492 pruebas HTTP/servicios aprobadas; SQL local de alta/roles/límites/alertas/push correcto y permisos remotos verificados. Detalles y límites en docs/CAMBIOS-SCHEMA-CUIDARED-021.md. Persistencia offline aprobada documentada en el contrato de sincronización.
+
 ## 03/12/2026 — Conversación operativa del asistente
 
 - Respuestas naturales a saludos, agradecimientos y continuaciones del tema permitido. Aclaración de persona dentro del diálogo, con opciones autorizadas paginadas y resolución local de nombres únicos en una lista completa; cada selección comprueba el acceso al expediente.

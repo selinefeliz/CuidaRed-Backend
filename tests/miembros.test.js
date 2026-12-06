@@ -626,6 +626,8 @@ describe('RF-11: invitar miembros', () => {
     }
     const res = await http(app, 'post', '/cuentas/7/miembros').send(invitacion).expect(429);
     expect(res.body.error.code).toBe('RATE_LIMITED');
+    expect(res.headers['x-ratelimit-scope']).toBeUndefined();
+    expect(Number(res.headers['retry-after'])).toBeGreaterThan(0);
   });
 });
 

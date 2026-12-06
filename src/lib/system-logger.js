@@ -82,6 +82,9 @@ export function createLoggingMiddleware(recordLog) {
         path === '/' ||
         (res.statusCode < 400 &&
           (req.method === 'GET' ||
+            // El preflight no es una operación: registrarlo emite «logs» y provoca
+            // otra lectura del panel, con su propio preflight y un ciclo sin fin.
+            req.method === 'OPTIONS' ||
             path.endsWith('/telemetria') ||
             path.endsWith('/actividad') ||
             path.endsWith('/activity')))

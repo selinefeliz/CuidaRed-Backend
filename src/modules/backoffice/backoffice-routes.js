@@ -6,11 +6,18 @@ import { z } from 'zod';
 import { AppError, unavailable } from '../../lib/errors.js';
 import { brandUrl, prepareLogo } from './backoffice-brand.js';
 import { createBackofficeRepository } from './backoffice-repository.js';
-import { backofficeClaims, requireBackoffice, requireRole } from './require-backoffice.js';
+import { registrarOrganizacion } from './backoffice-registro.js';
+import {
+  backofficeClaims,
+  requireBackoffice,
+  requireRole,
+  restoreBackofficeSession,
+} from './require-backoffice.js';
 import { montarPreciosStripe } from '../suscripciones/suscripciones-backoffice.js';
 import { correoVisitaConfigurado } from '../../config/env.js';
 import { streamSignals as stream } from '../../lib/event-stream.js';
 import { createBackofficeSoporteRouter } from '../soporte/soporte-routes.js';
+import { createBackofficeCatalogosRouter } from './backoffice-catalogos.js';
 import {
   credenciales,
   edit,
@@ -20,6 +27,7 @@ import {
   parse,
   planId,
   query,
+  registroOrganizacion,
   usuario,
   variante,
 } from './backoffice-schemas.js';
@@ -34,7 +42,14 @@ const frontendMessages = {
   'api.network': 'Fallo de red de la PWA',
 };
 
-export function createBackofficeRouter({ env, gateway, adminGateway, recordLog, stripe }) {
+export function createBackofficeRouter({
+  env,
+  gateway,
+  adminGateway,
+  recordLog,
+  stripe,
+  catalogosCache,
+}) {
   const router = Router();
   const repository = createBackofficeRepository(adminGateway);
   const limited = rateLimit({
@@ -118,7 +133,14 @@ export function createBackofficeRouter({ env, gateway, adminGateway, recordLog, 
     res.status(204).end();
   });
 
+  router.get('/sesion/restaurar', restoreBackofficeSession(gateway, repository));
   router.use(requireBackoffice(gateway, repository));
+  router.use(
+    createBackofficeCatalogosRouter({
+      repository,
+      onCatalogoChanged: () => catalogosCache?.clear(),
+    }),
+  );
   router.use(createBackofficeSoporteRouter({ adminGateway }));
   const context = (res) => res.locals.backoffice;
   const account = (req, res) => {
@@ -168,6 +190,27 @@ export function createBackofficeRouter({ env, gateway, adminGateway, recordLog, 
     });
   });
   read('/cuentas', 'cuentas', all, undefined, true);
+  router.get('/registro/catalogos', requireRole(repository, 'super_admin'), async (_req, res) => {
+    res.json({ data: await repository.registroCatalogos(context(res)) });
+  });
+  router.post('/cuentas', requireRole(repository, 'super_admin'), limited, async (req, res) => {
+    const { motivo, ...datos } = parse(registroOrganizacion, req.body);
+    const data = await registrarOrganizacion(
+      { repository, adminGateway },
+      context(res),
+      datos,
+      motivo,
+      req,
+    );
+    res
+      .status(201)
+      .location('/api/admin/cuentas/' + data.cuenta_id)
+      .json({ data });
+  });
+  router.get('/pruebas/reglas', requireRole(repository, ...all), async (req, res) => {
+    const { cuenta } = parse(z.strictObject({ cuenta: id.optional() }), req.query);
+    res.json({ data: await repository.pruebaReglas(context(res), cuenta) });
+  });
   read('/cuentas/:cuentaId', 'detalle', all, (req, res) => ({ cuenta: account(req, res) }));
   read(
     '/cuentas/:cuentaId/pagos',
@@ -401,6 +444,7 @@ export function createBackofficeRouter({ env, gateway, adminGateway, recordLog, 
         'soporte',
         'logs',
         'marca',
+        'catalogos',
         ...(current.rol === 'soporte' ? [] : ['auditoria', 'configuracion']),
       ]),
       45000,

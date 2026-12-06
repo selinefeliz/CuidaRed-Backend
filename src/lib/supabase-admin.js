@@ -95,6 +95,11 @@ export function createAdminGateway(env, fetchImpl = globalThis.fetch) {
         'soporte_leer',
         'eliminacion_leer',
         'eliminacion_estado',
+        'prueba_reglas',
+        'registro_catalogos',
+        'registro_preparar',
+        'catalogos_definiciones',
+        'catalogo_listar',
       ].includes(name) || validatingSession;
     const rpc = () => admin.rpc('api_bo_' + name, args).retry(false);
     const attempt = () => (read ? rpc().abortSignal(AbortSignal.timeout(5000)) : rpc());
