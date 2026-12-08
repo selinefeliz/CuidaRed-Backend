@@ -35,6 +35,7 @@ export function createAsistenteRouter({ env, now, audit, geminiClassifier }) {
     createAsistenteService({
       rpc: (nombre, args) => res.locals.access.repository.rpc(nombre, args),
       cuenta: res.locals.cuenta,
+      actorId: res.locals.access.identity.id,
       clasificar,
       now,
     });

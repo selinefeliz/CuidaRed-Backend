@@ -1,5 +1,7 @@
 /* Lecturas autorizadas con el JWT existente; ninguna escritura o dato de BD sale a Gemini. © 2026 Equipo CuidaRed – INTEC. */
 import { AppError, unavailable } from '../../lib/errors.js';
+import { alcanceConversacion, contextoConsulta, interpretarConsulta } from './asistente-filtros.js';
+import { consultarConFiltros } from './asistente-consultas.js';
 import {
   introduccionConversacional,
   normalizarConversacion,
@@ -46,7 +48,13 @@ function pagina(raw, campo = 'items') {
     throw unavailable();
   return { items: raw[campo], total: raw.total };
 }
-export function createAsistenteService({ rpc, cuenta, clasificar, now = () => new Date() }) {
+export function createAsistenteService({
+  rpc,
+  cuenta,
+  actorId,
+  clasificar,
+  now = () => new Date(),
+}) {
   const permitidos = temasPermitidos(cuenta);
   const leer = (name, args = {}) => rpc(name, { p_cuenta_id: cuenta.cuentaId, ...args });
   const coleccion = async (name, filtros = {}, orden = ['-fecha'], campo = 'items') =>
@@ -64,13 +72,33 @@ export function createAsistenteService({ rpc, cuenta, clasificar, now = () => ne
   return {
     sugerencias: (idioma) => sugerencias(cuenta, idioma),
     async consultar(entrada) {
+      const instante = now();
+      const alcance = alcanceConversacion(cuenta, actorId);
+      if (entrada.contexto && entrada.contexto.alcance !== alcance)
+        entrada = {
+          ...entrada,
+          contexto: undefined,
+          anterior: undefined,
+          adulto_id: undefined,
+          cuidador_id: undefined,
+          seleccion_adulto: false,
+          seleccion_cuidador: false,
+        };
+      const consulta = interpretarConsulta(entrada, alcance, instante);
+      if (consulta) entrada = { ...entrada, adulto_id: consulta.adulto_id };
       const en = entrada.idioma === 'en',
         decir = (es, ingles) => (en ? ingles : es);
       const pistas = pistasPublicas(entrada.mensaje);
-      let tema = entrada.tema || temaLocal(pistas, entrada.anterior),
+      const continua =
+        consulta?.heredar ||
+        /^[¿?\s]*(y\b|and\b|what about\b)/.test(normalizarConversacion(entrada.mensaje));
+      let tema =
+          consulta?.tema ||
+          entrada.tema ||
+          temaLocal(pistas, continua ? entrada.anterior : undefined),
         origen = 'directo';
       const base = {
-        generado_en: now().toISOString(),
+        generado_en: instante.toISOString(),
         modo: 'privado',
         tarjetas: [],
         enlaces: [],
@@ -84,6 +112,7 @@ export function createAsistenteService({ rpc, cuenta, clasificar, now = () => ne
             entrada.anterior && permitidos.includes(entrada.anterior) ? entrada.anterior : 'ayuda',
           origen,
           respuesta: social,
+          ...(entrada.contexto && { contexto: entrada.contexto }),
         };
       const mensajeNormalizado = normalizarConversacion(entrada.mensaje);
       const mencionaPersona =
@@ -99,7 +128,7 @@ export function createAsistenteService({ rpc, cuenta, clasificar, now = () => ne
         (p) => Object.hasOwn(TEMAS, p) && p !== 'adultos' && p !== entrada.anterior,
       );
       const continuandoSeleccion = entrada.seleccion_adulto && !nuevaIntencion;
-      if ((otraPersona || continuandoSeleccion) && !entrada.tema && entrada.anterior)
+      if (!consulta && (otraPersona || continuandoSeleccion) && !entrada.tema && entrada.anterior)
         tema = entrada.anterior;
       if (
         /\b(todos|todas|general|all)\b|toda la cuenta|whole account/.test(mensajeNormalizado) ||
@@ -137,7 +166,7 @@ export function createAsistenteService({ rpc, cuenta, clasificar, now = () => ne
             permitidos,
             anterior: permitidos.includes(entrada.anterior) ? entrada.anterior : undefined,
           });
-          if (elegido && permitidos.includes(elegido)) {
+          if (elegido && permitidos.includes(elegido) && (!consulta || elegido === consulta.tema)) {
             tema = elegido;
             origen = 'gemini';
           }
@@ -161,10 +190,21 @@ export function createAsistenteService({ rpc, cuenta, clasificar, now = () => ne
           throw new AppError(404, 'NOT_FOUND', 'Recurso no encontrado.');
         adultoSeleccionado = adulto;
       }
-      const resultado = { ...base, tema, origen, enlaces: [enlace(TEMAS[tema].modulo)] };
+      const resultado = {
+        ...base,
+        tema,
+        origen,
+        enlaces: [enlace(TEMAS[tema].modulo)],
+        ...(consulta && {
+          contexto: contextoConsulta(consulta, adultoSeleccionado?.envejeciente_id),
+        }),
+      };
       const pidePersona =
         !entrada.adulto_id &&
-        (tema === 'indicaciones' || continuandoSeleccion || otraPersona || mencionaPersona);
+        (tema === 'indicaciones' ||
+          continuandoSeleccion ||
+          otraPersona ||
+          (mencionaPersona && !consulta?.cuidador));
       if (pidePersona && cuenta.permisos.has('adultos:ver')) {
         const paginaAdultos = entrada.pagina_adultos ?? 1;
         const opciones = pagina(
@@ -220,6 +260,17 @@ export function createAsistenteService({ rpc, cuenta, clasificar, now = () => ne
             : undefined,
         };
       }
+      if (consulta?.ampliar)
+        return consultarConFiltros({
+          consulta,
+          entrada,
+          resultado,
+          leer,
+          cuenta,
+          actorId,
+          adulto: adultoSeleccionado,
+          now: instante,
+        });
       if (tema === 'ayuda' || tema === 'offline')
         return {
           ...resultado,

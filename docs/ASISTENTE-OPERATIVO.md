@@ -63,11 +63,13 @@ La elección evita enviar información sensible a los servicios gratuitos. Googl
 Las rutas quedan bajo la sesión y el contexto de cuenta existentes:
 
 - `GET /api/v1/cuentas/:cuentaId/asistente?idioma=es|en`: modo, estado de configuración y sugerencias autorizadas.
-- `POST /api/v1/cuentas/:cuentaId/asistente/consulta`: `{mensaje, idioma?, tema?, anterior?, adulto_id?, seleccion_adulto?, pagina_adultos?}`. Máximo 800 caracteres; idioma `es` o `en`; temas de lista cerrada y adulto UUID. `seleccion_adulto` continúa una pregunta de identificación; `pagina_adultos` admite un entero de 1 a 10.000. Rechaza campos adicionales, archivos, roles y consultas SQL como campos del protocolo.
+- `POST /api/v1/cuentas/:cuentaId/asistente/consulta`: `{mensaje, idioma?, tema?, anterior?, adulto_id?, seleccion_adulto?, pagina_adultos?, cuidador_id?, seleccion_cuidador?, pagina_cuidadores?, contexto?}`. Máximo 800 caracteres; idioma `es` o `en`; temas de lista cerrada y selecciones UUID. Las banderas de selección continúan las aclaraciones; las páginas admiten enteros de 1 a 10.000. `contexto` es un objeto cerrado de filtros y alcance calculado por el servidor, sin historial ni nombres. Rechaza campos adicionales, archivos, roles y consultas SQL como campos del protocolo.
 
 La respuesta `data` contiene `respuesta`, `tema`, `origen` (`directo`/`gemini`), `modo: privado`, `generado_en`, tarjetas, enlaces, sugerencias y, cuando corresponde, total y nota de paginación. `requiere_adulto`, `pagina_adultos` y `adulto_actual` describen la aclaración y el alcance vigente; las tarjetas pueden incluir `destacada` y `prioridad`. Los enlaces usan módulos y UUID conocidos; el modelo no proporciona URLs. El frontend también comprueba módulos y permisos antes de crear un `Link`.
 
-Cada consulta muestra una selección acotada: hasta cuatro elementos por colección/estado y hasta ocho tarjetas. La respuesta informa el total y remite al módulo para el listado completo; no inventa resultados globales a partir de una página. Las fechas operativas se calculan en `America/Santo_Domingo`.
+Cada consulta muestra una selección acotada de hasta ocho tarjetas. Las lecturas originales usan hasta cuatro elementos por colección/estado y su total autorizado; las nuevas consultas filtradas recorren todas las páginas necesarias (100 registros por RPC) para calcular los totales completos. Si las páginas son inconsistentes o falla una lectura, no se presenta un resultado parcial como completo. Las fechas operativas se calculan en `America/Santo_Domingo`.
+
+Desde el 07/12/2026 se admiten estados y períodos de alertas, cambios como «¿Y la semana pasada?» y resúmenes por cuidador con aclaraciones. No se requiere otra migración: `fecha_atencion` ya registra el cierre de la alerta y la agenda de cuidados ya incluye fechas, estados y responsables. Reglas de cómputo, alcance y verificación: [Consultas naturales y seguimiento](ASISTENTE-CONSULTAS-Y-SEGUIMIENTO.md).
 
 ## Seguridad y funcionamiento
 
@@ -80,6 +82,8 @@ Cada consulta muestra una selección acotada: hasta cuatro elementos por colecci
 - Auditoría limitada a actor, acción y resultado. No se registran preguntas, respuestas, imágenes ni claves.
 
 ## Verificación
+
+Cierre del 07/12/2026: 1.590 pruebas del backend (91 del asistente), 236 de componentes y 24 recorridos del chat móvil/escritorio aprobados. Seis consultas adicionales desde la PWA se conectaron a Express real con Auth/RPC/Gemini sintéticos, incluido proveedor sin cuota. Tipos, lint sin errores, compilación y caché PWA correctos; permanecen advertencias previas. No se repitió la batería completa de acceso conectado ni se certificó una sesión real por rol o la cuota real del proveedor. Reglas, archivos y límites en [Consultas naturales y seguimiento](ASISTENTE-CONSULTAS-Y-SEGUIMIENTO.md).
 
 Cierre del 03/12/2026: 1.473 pruebas del backend (48 del asistente), 222 de componentes y 24 escenarios del navegador aprobados. Los 14 casos adicionales omitidos corresponden a variantes móviles que la suite anterior de Ayuda excluye por diseño; el chat sí se verifica en ambos tamaños. Compilación, caché PWA y lint correctos (el lint del frontend conserva avisos anteriores ajenos al asistente). Clave configurada solo en el entorno ignorado del backend; su valor no aparece en los 662 archivos revisados de código, pruebas, documentación nueva y distribución del cliente.
 

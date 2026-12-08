@@ -1,6 +1,6 @@
 /* Gemini solo clasifica señales públicas; no recibe consultas originales ni datos operativos. © 2026 Equipo CuidaRed – INTEC. */
 import { z } from 'zod';
-import { CLAVES_TEMAS } from './asistente-catalogo.js';
+import { CLAVES_TEMAS, PISTAS_PUBLICAS } from './asistente-catalogo.js';
 
 const salida = z.strictObject({ tema: z.enum(CLAVES_TEMAS) });
 export function createGeminiClasificador({
@@ -9,7 +9,16 @@ export function createGeminiClasificador({
   fetchImpl = fetch,
 } = {}) {
   return async ({ pistas, permitidos, anterior }) => {
-    if (!apiKey || pistas.length === 0) return null;
+    if (
+      !apiKey ||
+      !Array.isArray(pistas) ||
+      pistas.length === 0 ||
+      pistas.some((pista) => !PISTAS_PUBLICAS.includes(pista)) ||
+      !Array.isArray(permitidos) ||
+      permitidos.some((tema) => !CLAVES_TEMAS.includes(tema))
+    )
+      return null;
+    anterior = CLAVES_TEMAS.includes(anterior) ? anterior : undefined;
     const response = await fetchImpl(
       `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`,
       {

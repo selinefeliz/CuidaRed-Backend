@@ -70,6 +70,14 @@ export const TEMAS = {
   },
 };
 export const CLAVES_TEMAS = Object.keys(TEMAS);
+export const PISTAS_PUBLICAS = [
+  ...CLAVES_TEMAS,
+  'recientes',
+  'accion',
+  'clinica',
+  'hoy',
+  'proximas',
+];
 export function temasPermitidos(cuenta) {
   return CLAVES_TEMAS.filter((t) => {
     const dato = TEMAS[t];
@@ -111,7 +119,8 @@ export function pistasPublicas(mensaje) {
   const reglas = {
     alertas: /\b(alertas?|alerts?|riesgos?|risks?|casos?|cases?)\b/,
     tareas: /\b(tareas?|tasks?|agenda|pendientes?|pending|to.?do)\b/,
-    cuidados: /\b(cuidados?|care|dosis|dose|administraciones?|administrations?)\b/,
+    cuidados:
+      /\b(cuidados?|cuidador(?:a|es|as)?|caregivers?|carers?|care|dosis|dose|administraciones?|administrations?)\b/,
     visitas: /\b(visitas?|visits?|visitar|visit)\b/,
     recientes: /\b(ultim[ao]s?|recent|recientes?|realizadas?|completed|past)\b/,
     adultos: /\b(adultos?|older|asignad[oa]s?|assigned|familiares?|family|envejecientes?)\b/,

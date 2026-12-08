@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { AppError } from '../../lib/errors.js';
 import { CLAVES_TEMAS } from './asistente-catalogo.js';
+import { ESTADOS_CONSULTA, PERIODOS } from './asistente-filtros.js';
 
 const texto = z
   .string()
@@ -19,6 +20,22 @@ export const consultaAsistente = z.strictObject({
   adulto_id: z.guid().optional(),
   seleccion_adulto: z.boolean().optional(),
   pagina_adultos: z.int().min(1).max(10000).optional(),
+  cuidador_id: z.uuid().optional(),
+  seleccion_cuidador: z.boolean().optional(),
+  pagina_cuidadores: z.int().min(1).max(10000).optional(),
+  contexto: z
+    .strictObject({
+      alcance: z.string().regex(/^[0-9a-f]{64}$/),
+      tema: z.enum(['alertas', 'cuidados']),
+      estado: z.enum(ESTADOS_CONSULTA),
+      periodo: z.enum(PERIODOS),
+      desde: z.iso.date().optional(),
+      hasta: z.iso.date().optional(),
+      por_cuidador: z.boolean(),
+      adulto_id: z.uuid().optional(),
+      cuidador_id: z.uuid().optional(),
+    })
+    .optional(),
 });
 export function leerConsulta(raw) {
   const result = consultaAsistente.safeParse(raw);

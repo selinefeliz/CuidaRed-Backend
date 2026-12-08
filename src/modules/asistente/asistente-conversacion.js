@@ -33,10 +33,10 @@ export function introduccionConversacional(tema, total, tarjetas, en, adulto) {
     alertas: ['alerta activa', 'alertas activas', 'active alert', 'active alerts'],
     tareas: ['tarea pendiente', 'tareas pendientes', 'pending task', 'pending tasks'],
     cuidados: [
-      'cuidado pendiente',
-      'cuidados pendientes',
-      'pending care occurrence',
-      'pending care occurrences',
+      'cuidado por registrar',
+      'cuidados por registrar',
+      'care occurrence to record',
+      'care occurrences to record',
     ],
     necesidades: ['necesidad pendiente', 'necesidades pendientes', 'pending need', 'pending needs'],
     visitas: [

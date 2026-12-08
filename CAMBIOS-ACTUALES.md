@@ -1,5 +1,12 @@
 # Cambios actuales
 
+## 07/12/2026 — Consultas naturales del asistente y seguimiento por cuidador
+
+- Se reutilizan las rutas y RPC del asistente, alertas y agenda. Interpretación local de estados, fechas dominicanas y continuaciones; resolución de alertas por `fecha_atencion`, con aviso de fechas ausentes. Totales sobre todas las páginas, nunca sobre la muestra de tarjetas.
+- Desglose de cuidados programados, completados, pendientes, vencidos, omitidos y cancelados, con responsables autorizados, aclaración por nombre/tarjeta y períodos sin registros. Familia limita todas las lecturas a un adulto autorizado; se conservan permisos y se explica la asignación actual, sin reconstruir atribuciones históricas ni calificar el cuidado.
+- Contexto cerrado y efímero ligado a usuario/cuenta/rol/permisos; IDs revalidados en cada consulta. Gemini y el modelo configurado se conservan, con etiquetas públicas verificadas y respaldo local. No se migra ni modifica Supabase. Alcance y límites en `docs/ASISTENTE-CONSULTAS-Y-SEGUIMIENTO.md`.
+- Verificación: 1.590 pruebas del backend aprobadas (91 del asistente, 43 nuevas), ESLint y formato correctos. Chat PWA: 24 recorridos móvil/escritorio aprobados y seis consultas adicionales conectadas a Express real con Auth/RPC/Gemini sintéticos y cuota del proveedor agotada. No se certifican los permisos remotos actuales ni una consulta real de Gemini en esta entrega.
+
 ## 05/12/2026 — Restauración de Backoffice con sesión vencida
 
 - El request_id comunicado corresponde a GET /api/admin/me con 401; la inspección de solo lectura confirmó que las sesiones anteriores ya habían superado el plazo de inactividad. No se reactiva ni se amplía una sesión vencida.
